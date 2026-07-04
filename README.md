@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: skylence-be/sky-lint-action@v1
+      - uses: skyway-harness-builder/lint-action@v1
 ```
 
 That lints `.sky/workflows/` in the checked-out repo against the latest `sky` release.
@@ -35,7 +35,7 @@ That lints `.sky/workflows/` in the checked-out repo against the latest `sky` re
 Pin the `sky` CLI for reproducible runs:
 
 ```yaml
-- uses: skylence-be/sky-lint-action@v1
+- uses: skyway-harness-builder/lint-action@v1
   with:
     version: v0.5.1
 ```
@@ -45,7 +45,7 @@ Pin the `sky` CLI for reproducible runs:
 If your `.sky` files live outside `.sky/workflows/` (for example a library repo that keeps them in `workflows/`), set `paths`:
 
 ```yaml
-- uses: skylence-be/sky-lint-action@v1
+- uses: skyway-harness-builder/lint-action@v1
   with:
     paths: workflows/*.sky
 ```
@@ -63,7 +63,7 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v6
-      - uses: skylence-be/sky-lint-action@v1
+      - uses: skyway-harness-builder/lint-action@v1
         with:
           sarif: true
 ```
