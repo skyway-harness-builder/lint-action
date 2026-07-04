@@ -58,11 +58,16 @@ runs:
         else
           paths=".sky/workflows/*.sky"
         fi
+        # $paths stays unquoted for glob expansion — safe only because paths/scope
+        # are author-supplied action inputs; never wire this to untrusted content.
         sky-workflow-lint --format json $paths > lint.json
         exit $?
 
     - name: Annotate PR
+      # continue-on-error so an annotation hiccup (missing jq, malformed json)
+      # can't mask the real lint verdict delivered by "Fail on lint errors".
       if: always()
+      continue-on-error: true
       shell: bash
       run: |
         "${{ github.action_path }}/scripts/annotate.sh" lint.json
@@ -85,7 +90,7 @@ runs:
 
     - name: Upload SARIF
       if: ${{ inputs.sarif == 'true' && always() }}
-      uses: github/codeql-action/upload-sarif@v4
+      uses: github/codeql-action/upload-sarif@54f647b7e1bb85c95cddabcd46b0c578ec92bc1a # v4
       with:
         sarif_file: lint.sarif
         category: sky-lint
