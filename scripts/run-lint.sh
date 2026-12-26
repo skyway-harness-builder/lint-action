@@ -21,7 +21,7 @@ linter_expands_fully() {
     '**/'* | *'/**/'*) ;;
     *) return 1 ;;
   esac
-  local dir="${1%%'**'*}" file="${1#*'**/'}"
+  local dir="${1%%'**/'*}" file="${1#*'**/'}"
   case "$dir" in *'*'* | *'?'* | *'['* | *'..'*) return 1 ;; esac
   case "$file" in '' | */* | *'**'* | *'['* | *\\*) return 1 ;; esac
 }
@@ -31,10 +31,11 @@ args=()
 # author-supplied input: never wire paths/scope to untrusted content.
 set -f
 for pattern in $paths; do
-  # One spelling per file: the linter drops repeated paths by string.
-  pattern="${pattern#"$PWD"/}"
+  # One spelling per file: the linter drops repeated paths by string. Collapse //
+  # first: stripping "$PWD/" from "$PWD//x" would leave /x.
   while [[ "$pattern" == *//* ]]; do pattern="${pattern%%//*}/${pattern#*//}"; done
   while [[ "$pattern" == */./* ]]; do pattern="${pattern%%/./*}/${pattern#*/./}"; done
+  pattern="${pattern#"$PWD"/}"
   while [[ "$pattern" == ./* ]]; do pattern="${pattern#./}"; done
 
   # bash expansion: ** acts as *, and a pattern without a match stays as is.
@@ -46,4 +47,5 @@ for pattern in $paths; do
   if linter_expands_fully "$pattern"; then args+=("$pattern"); fi
 done
 
-exec sky-workflow-lint --format "$format" ${args[@]+"${args[@]}"}
+# -- because a file name may start with -.
+exec sky-workflow-lint --format "$format" -- ${args[@]+"${args[@]}"}
