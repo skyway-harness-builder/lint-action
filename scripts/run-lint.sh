@@ -13,7 +13,37 @@ else
   paths=".sky/workflows/*.sky"
 fi
 
-# $paths stays unquoted so several patterns split into separate arguments. It is
+# True for [<dir>/]**/<file pattern>, the one ** shape the linter expands at
+# every depth. It takes <dir> literally and matches <file pattern> against base
+# names, and it reads [ and \ differently from bash.
+linter_expands_fully() {
+  case "$1" in
+    '**/'* | *'/**/'*) ;;
+    *) return 1 ;;
+  esac
+  local dir="${1%%'**'*}" file="${1#*'**/'}"
+  case "$dir" in *'*'* | *'?'* | *'['* | *'..'*) return 1 ;; esac
+  case "$file" in '' | */* | *'**'* | *'['* | *\\*) return 1 ;; esac
+}
+
+args=()
+# $paths is split on blanks on purpose so several patterns work. It is
 # author-supplied input: never wire paths/scope to untrusted content.
 set -f
-exec sky-workflow-lint --format "$format" $paths
+for pattern in $paths; do
+  # One spelling per file: the linter drops repeated paths by string.
+  pattern="${pattern#"$PWD"/}"
+  while [[ "$pattern" == *//* ]]; do pattern="${pattern%%//*}/${pattern#*//}"; done
+  while [[ "$pattern" == */./* ]]; do pattern="${pattern%%/./*}/${pattern#*/./}"; done
+  while [[ "$pattern" == ./* ]]; do pattern="${pattern#./}"; done
+
+  # bash expansion: ** acts as *, and a pattern without a match stays as is.
+  set +f
+  for file in $pattern; do args+=("$file"); done
+  set -f
+  # Add the pattern itself for the deeper files. The bash matches stay because
+  # the linter does not follow symlinked directories.
+  if linter_expands_fully "$pattern"; then args+=("$pattern"); fi
+done
+
+exec sky-workflow-lint --format "$format" ${args[@]+"${args[@]}"}
