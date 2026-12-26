@@ -189,3 +189,26 @@ jobs:
         uses: ./
         with:
           paths: "**/*.sky"
+
+      # Output is captured: printed raw, the runner would turn it into annotations.
+      # Plain diff prefixes each line with < or >, so a failure stays inert too.
+      - name: "Case: annotate.sh level mirrors severity"
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > severity.json <<'EOF'
+          [
+            {"file": "a.sky", "line": 3, "rule": "R-1", "message": "no severity"},
+            {"file": "b.sky", "line": 0, "rule": "R-2", "message": "an error", "severity": "error"},
+            {"file": "c.sky", "line": 5, "rule": "R-3", "message": "a warning", "severity": "warning"},
+            {"file": "d.sky", "line": 0, "rule": "SKY-WF-114", "message": "a tip", "severity": "info"}
+          ]
+          EOF
+          cat > expected.txt <<'EOF'
+          ::error file=a.sky,line=3,title=R-1::no severity
+          ::error file=b.sky,title=R-2::an error
+          ::warning file=c.sky,line=5,title=R-3::a warning
+          ::notice file=d.sky,title=SKY-WF-114::a tip
+          EOF
+          "$GITHUB_WORKSPACE/scripts/annotate.sh" severity.json > actual.txt
+          diff expected.txt actual.txt
