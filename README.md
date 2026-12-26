@@ -2,7 +2,7 @@
 
 GitHub Action that lints [Skylence](https://skylence.io) `.sky` workflow files and annotates pull requests with any findings. Optionally uploads SARIF to the GitHub Security tab.
 
-The action installs the `sky` CLI, runs `sky lint`, and turns each finding into an inline PR annotation. The job fails when lint finds problems, so a broken workflow blocks the merge.
+The action installs [sky-workflow-lint](https://github.com/skyway-harness-builder/workflow-lint), runs it, and turns each finding into an inline PR annotation. The job fails when lint finds problems, so a broken workflow blocks the merge.
 
 ## Quick start
 
@@ -16,28 +16,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: skyway-harness-builder/lint-action@v1
+      - uses: skyway-harness-builder/lint-action@v2
 ```
 
-That lints `.sky/workflows/` in the checked-out repo against the latest `sky` release.
+That lints `.sky/workflows/` in the checked-out repo against the latest `sky-workflow-lint` release.
 
 ## Inputs
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `version` | `latest` | `sky` release tag to install (e.g. `v0.5.1`). `latest` resolves to the newest published release. |
-| `scope` | `repo` | `repo` lints `.sky/workflows/` only. `all` adds the workspace and user tiers. `**` matches any depth in `<dir>/**/<file pattern>`, unless the file pattern holds `[` or `\` or the dir holds a glob or `..`; those and other `**` shapes follow bash and match one level when a file exists there. Ignored when `paths` is set. |
+| `version` | `latest` | `sky-workflow-lint` release tag to install (e.g. `v1.13.1`). `latest` resolves to the newest published release. |
+| `scope` | `repo` | `repo` lints `.sky/workflows/` only. `all` lints every `.sky` file under `.sky/`. `**` matches any depth in `<dir>/**/<file pattern>`, unless the file pattern holds `[` or `\` or the dir holds a glob or `..`; those and other `**` shapes follow bash and match one level when a file exists there. Ignored when `paths` is set. |
 | `paths` | `` | Explicit files or globs to lint (e.g. `workflows/*.sky`). `**` matches any depth in `<dir>/**/<file pattern>`, unless the file pattern holds `[` or `\` or the dir holds a glob or `..`; those and other `**` shapes follow bash and match one level when a file exists there. Overrides `scope`. Use for repos whose `.sky` files live outside `.sky/workflows/`. |
-| `sarif` | `false` | When `true`, generates SARIF 2.1.0 and uploads it to the Security tab. SARIF + `paths` is not yet aggregated across files; use `scope` with SARIF for now. |
+| `sarif` | `false` | When `true`, generates SARIF 2.1.0 and uploads it to the Security tab. |
 
 ## Pinning a version
 
-Pin the `sky` CLI for reproducible runs:
+Pin the linter for reproducible runs:
 
 ```yaml
-- uses: skyway-harness-builder/lint-action@v1
+- uses: skyway-harness-builder/lint-action@v2
   with:
-    version: v0.5.1
+    version: v1.13.1
 ```
 
 ## Linting a non-standard layout
@@ -45,7 +45,7 @@ Pin the `sky` CLI for reproducible runs:
 If your `.sky` files live outside `.sky/workflows/` (for example a library repo that keeps them in `workflows/`), set `paths`:
 
 ```yaml
-- uses: skyway-harness-builder/lint-action@v1
+- uses: skyway-harness-builder/lint-action@v2
   with:
     paths: workflows/*.sky
 ```
@@ -63,7 +63,7 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v6
-      - uses: skyway-harness-builder/lint-action@v1
+      - uses: skyway-harness-builder/lint-action@v2
         with:
           sarif: true
 ```
