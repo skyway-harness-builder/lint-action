@@ -1,0 +1,103 @@
+name: selftest
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write invalid fixtures
+        run: |
+          mkdir -p x workflows/d/n .sky/workflows/deep/n
+          for f in x/shallow.sky workflows/d/n/workflow.sky .sky/workflows/a.sky .sky/workflows/deep/n/workflow.sky; do
+            echo garbage > "$f"
+          done
+
+      # Every case runs even after an earlier one failed. Each assertion moves
+      # lint.json aside, so it can never pass on the previous case's file.
+      - name: "Case: ** in paths"
+        id: doublestar
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: "**/*.sky"
+
+      - name: "Assert: ** fails and names all four files"
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.doublestar.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          mv lint.json doublestar.json
+          jq -c '[.[].file] | unique' doublestar.json
+          jq -e '[.[].file] | unique == [".sky/workflows/a.sky", ".sky/workflows/deep/n/workflow.sky", "workflows/d/n/workflow.sky", "x/shallow.sky"]' doublestar.json
+
+      - name: "Case: scope all"
+        id: scope_all
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: ./
+        with:
+          scope: all
+
+      - name: "Assert: scope all fails and names both files under .sky/"
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.scope_all.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          mv lint.json scope_all.json
+          jq -c '[.[].file] | unique' scope_all.json
+          jq -e '[.[].file] | unique == [".sky/workflows/a.sky", ".sky/workflows/deep/n/workflow.sky"]' scope_all.json
+
+      - name: "Case: two patterns in paths"
+        id: two_patterns
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: "x/*.sky workflows/**/*.sky"
+
+      - name: "Assert: two patterns fail and name the files of both"
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.two_patterns.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          mv lint.json two_patterns.json
+          jq -c '[.[].file] | unique' two_patterns.json
+          jq -e '[.[].file] | unique == ["workflows/d/n/workflow.sky", "x/shallow.sky"]' two_patterns.json
+
+      - name: Replace the fixtures with one valid workflow
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf x workflows .sky
+          mkdir ok
+          cat > ok/valid.sky <<'EOF'
+          ⊕meta⊕
+          name = "selftest-valid"
+          description = "Valid fixture for the action self-test."
+          trigger.manual = true
+          ⊕⊕
+
+          §hello§
+          bash = "echo hello"
+          §§
+          EOF
+
+      - name: "Case: one valid workflow passes"
+        if: ${{ !cancelled() }}
+        uses: ./
+        with:
+          paths: "**/*.sky"
