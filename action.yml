@@ -51,15 +51,16 @@ runs:
       run: |
         set +e
         if [ -n "$SKY_LINT_PATHS" ]; then
-          # Unquoted on purpose: let bash expand globs like .sky/**/*.sky.
           paths="$SKY_LINT_PATHS"
         elif [ "$SKY_LINT_SCOPE" = "all" ]; then
           paths=".sky/**/*.sky"
         else
           paths=".sky/workflows/*.sky"
         fi
-        # $paths stays unquoted for glob expansion — safe only because paths/scope
-        # are author-supplied action inputs; never wire this to untrusted content.
+        # set -f: the linter expands the patterns, because bash here reads ** as *.
+        # $paths stays unquoted so several patterns split into separate arguments.
+        # Never wire paths/scope to untrusted content.
+        set -f
         sky-workflow-lint --format json $paths > lint.json
         exit $?
 
@@ -86,6 +87,7 @@ runs:
         else
           paths=".sky/workflows/*.sky"
         fi
+        set -f
         sky-workflow-lint --format sarif $paths > lint.sarif
 
     - name: Upload SARIF
