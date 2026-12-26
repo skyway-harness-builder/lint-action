@@ -80,7 +80,8 @@ jobs:
           jq -e '[.[].file] | unique == ["workflows/d/n/workflow.sky", "x/shallow.sky"]' two_patterns.json
 
       # Shapes that plain `set -f` broke, and their neighbours. Each is compared
-      # with what 6f23910 linted: the same paths, unquoted, expanded by bash.
+      # with what 6f23910 did: the same paths, unquoted, expanded by bash. The
+      # exit code must match and no file may go missing.
       - name: "Case: run-lint.sh lints everything 6f23910 did, once"
         if: ${{ !cancelled() }}
         run: |
@@ -92,6 +93,9 @@ jobs:
           done
           ln -s ../real s/link
           echo garbage > ./-f.sky
+          mkdir -p aXb/k a/q
+          echo garbage > aXb/k/w.sky
+          echo garbage > a/q/w.sky
           cat > ok.sky <<'EOF'
           ⊕meta⊕
           name = "selftest-ok"
@@ -106,15 +110,16 @@ jobs:
 
           # check <same|superset> <paths>
           check() {
-            local old new
+            local old new orc=0 nrc=0
             echo "== $1: $2"
             # shellcheck disable=SC2086
-            old=$(sky-workflow-lint --format json $2 || true)
-            new=$(SKY_LINT_PATHS="$2" "$GITHUB_WORKSPACE/scripts/run-lint.sh" json || true)
+            old=$(sky-workflow-lint --format json $2) || orc=$?
+            new=$(SKY_LINT_PATHS="$2" "$GITHUB_WORKSPACE/scripts/run-lint.sh" json) || nrc=$?
+            [ "$orc" -eq "$nrc" ] || { echo "exit $orc -> $nrc"; return 1; }
             jq -en --arg mode "$1" --arg root "$PWD" --argjson old "$old" --argjson new "$new" '
               def name: .file
                 | if startswith($root + "/") then ltrimstr($root) | sub("^/+"; "") else . end
-                | sub("^(\\./)+"; "");
+                | gsub("/\\./"; "/") | sub("^(\\./)+"; "");
               ($old | map(name) | unique) as $o
               | ($new | map(name) | unique) as $n
               | ({old: $o, new: $n} | debug)
@@ -130,6 +135,9 @@ jobs:
           check same 'repos/*/**/*.sky' || bad=1
           check same '**/workflows/*.sky x/*.sky' || bad=1
           check same 'x/*.sky' || bad=1
+          # A superset row lints more files than before, yet exits 1 on both
+          # sides: 6f23910 already found an invalid file, and the extra files
+          # are readable, so they cannot turn that 1 into anything else.
           check superset './**/*.sky' || bad=1
           check same 'c/**/y/*.sky' || bad=1
           check same 'x/shallow.sky' || bad=1
@@ -140,6 +148,14 @@ jobs:
           check same "$PWD//x/*.sky ok.sky" || bad=1
           # A file name that starts with - must not be read as a linter flag.
           check same './*.sky' || bad=1
+          # A pattern that cleans up to nothing is still the directory: exit 2.
+          check same './ x/*.sky' || bad=1
+          check same "$PWD// x/*.sky" || bad=1
+          # One file under three spellings is listed once.
+          check same "x/./*.sky $PWD/x/*.sky x/*.sky" || bad=1
+          # Two ** in one dir part are left to bash. A linter that walks a/ for
+          # this shape (v1.2.0 and v1.13.1 do) would add a/q/w.sky.
+          check same 'a**b/**/*.sky' || bad=1
           exit "$bad"
 
       - name: "Case: run-lint.sh writes SARIF"
