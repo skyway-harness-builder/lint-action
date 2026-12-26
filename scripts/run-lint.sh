@@ -37,6 +37,7 @@ for pattern in $paths; do
   while [[ "$pattern" == */./* ]]; do pattern="${pattern%%/./*}/${pattern#*/./}"; done
   pattern="${pattern#"$PWD"/}"
   while [[ "$pattern" == ./* ]]; do pattern="${pattern#./}"; done
+  pattern="${pattern:-.}" # "./" or "$PWD/": still the directory, not nothing.
 
   # bash expansion: ** acts as *, and a pattern without a match stays as is.
   set +f
