@@ -78,7 +78,7 @@ jobs:
 
 ## Annotations
 
-Each finding becomes a GitHub workflow command:
+Each finding becomes a GitHub workflow command, whose level is `::notice` for severity `info`, `::warning` for `warning` and `::error` for everything else:
 
 ```
 ::error file=workflow.sky,line=3,title=SKY-WF-002::workflow: name is required
