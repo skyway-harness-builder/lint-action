@@ -11,7 +11,7 @@ inputs:
     required: false
     default: 'latest'
   scope:
-    description: 'Lint scope: repo (only .sky/workflows/ in the checked-out repo) or all (repo + workspace + user tiers). Ignored when paths is set.'
+    description: 'Lint scope: repo (only .sky/workflows/ in the checked-out repo) or all (every .sky file under .sky/). Ignored when paths is set.'
     required: false
     default: 'repo'
   paths:
