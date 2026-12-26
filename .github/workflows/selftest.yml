@@ -79,6 +79,59 @@ jobs:
           jq -c '[.[].file] | unique' two_patterns.json
           jq -e '[.[].file] | unique == ["workflows/d/n/workflow.sky", "x/shallow.sky"]' two_patterns.json
 
+      # Shapes that plain `set -f` broke, and their neighbours. Each is compared
+      # with what 6f23910 linted: the same paths, unquoted, expanded by bash.
+      - name: "Case: run-lint.sh lints everything 6f23910 did, once"
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir "$RUNNER_TEMP/rows"
+          cd "$RUNNER_TEMP/rows"
+          mkdir -p a/workflows repos/r1/n c/d/y x real s
+          for f in a/workflows/w.sky repos/r1/n/w.sky c/d/y/w.sky x/shallow.sky x/.hidden.sky real/w.sky; do
+            echo garbage > "$f"
+          done
+          ln -s ../real s/link
+
+          # check <same|superset> <paths>
+          check() {
+            local old new
+            echo "== $1: $2"
+            # shellcheck disable=SC2086
+            old=$(sky-workflow-lint --format json $2 || true)
+            new=$(SKY_LINT_PATHS="$2" "$GITHUB_WORKSPACE/scripts/run-lint.sh" json || true)
+            jq -en --arg mode "$1" --argjson old "$old" --argjson new "$new" '
+              def name: .file | sub("^(\\./)+"; "");
+              ($old | map(name) | unique) as $o
+              | ($new | map(name) | unique) as $n
+              | ({old: $o, new: $n} | debug)
+              | ($o | length > 0)
+                and ($o - $n == [])
+                and ($mode != "same" or $o == $n)
+                and ($new | map(.file) | unique | length) == ($n | length)
+                and ($new | length) == ($new | map([name, .line, .rule, .message]) | unique | length)'
+          }
+
+          bad=0
+          check same '**/workflows/*.sky' || bad=1
+          check same 'repos/*/**/*.sky' || bad=1
+          check same '**/workflows/*.sky x/*.sky' || bad=1
+          check same 'x/*.sky' || bad=1
+          check superset './**/*.sky' || bad=1
+          check same 'c/**/y/*.sky' || bad=1
+          check same 'x/shallow.sky' || bad=1
+          check same 's/**/*.sky' || bad=1
+          check superset './x/*.sky x/shallow.sky **/*.sky' || bad=1
+          exit "$bad"
+
+      - name: "Case: run-lint.sh writes SARIF"
+        if: ${{ !cancelled() }}
+        run: |
+          cd "$RUNNER_TEMP/rows"
+          rc=0
+          SKY_LINT_PATHS='**/workflows/*.sky' "$GITHUB_WORKSPACE/scripts/run-lint.sh" sarif > out.sarif || rc=$?
+          test "$rc" -eq 1
+          jq -e '[.runs[].results[].locations[].physicalLocation.artifactLocation.uri] | unique == ["a/workflows/w.sky"]' out.sarif
+
       - name: Replace the fixtures with one valid workflow
         if: ${{ !cancelled() }}
         run: |
