@@ -91,6 +91,18 @@ jobs:
             echo garbage > "$f"
           done
           ln -s ../real s/link
+          echo garbage > ./-f.sky
+          cat > ok.sky <<'EOF'
+          ⊕meta⊕
+          name = "selftest-ok"
+          description = "Valid fixture next to the invalid ones."
+          trigger.manual = true
+          ⊕⊕
+
+          §hello§
+          bash = "echo hello"
+          §§
+          EOF
 
           # check <same|superset> <paths>
           check() {
@@ -99,8 +111,10 @@ jobs:
             # shellcheck disable=SC2086
             old=$(sky-workflow-lint --format json $2 || true)
             new=$(SKY_LINT_PATHS="$2" "$GITHUB_WORKSPACE/scripts/run-lint.sh" json || true)
-            jq -en --arg mode "$1" --argjson old "$old" --argjson new "$new" '
-              def name: .file | sub("^(\\./)+"; "");
+            jq -en --arg mode "$1" --arg root "$PWD" --argjson old "$old" --argjson new "$new" '
+              def name: .file
+                | if startswith($root + "/") then ltrimstr($root) | sub("^/+"; "") else . end
+                | sub("^(\\./)+"; "");
               ($old | map(name) | unique) as $o
               | ($new | map(name) | unique) as $n
               | ({old: $o, new: $n} | debug)
@@ -121,6 +135,11 @@ jobs:
           check same 'x/shallow.sky' || bad=1
           check same 's/**/*.sky' || bad=1
           check superset './x/*.sky x/shallow.sky **/*.sky' || bad=1
+          # A doubled slash after the workspace must not turn into a path from /.
+          check same "$PWD//x/*.sky" || bad=1
+          check same "$PWD//x/*.sky ok.sky" || bad=1
+          # A file name that starts with - must not be read as a linter flag.
+          check same './*.sky' || bad=1
           exit "$bad"
 
       - name: "Case: run-lint.sh writes SARIF"
