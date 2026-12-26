@@ -50,17 +50,7 @@ runs:
         SKY_LINT_SCOPE: ${{ inputs.scope }}
       run: |
         set +e
-        if [ -n "$SKY_LINT_PATHS" ]; then
-          # Unquoted on purpose: let bash expand globs like .sky/**/*.sky.
-          paths="$SKY_LINT_PATHS"
-        elif [ "$SKY_LINT_SCOPE" = "all" ]; then
-          paths=".sky/**/*.sky"
-        else
-          paths=".sky/workflows/*.sky"
-        fi
-        # $paths stays unquoted for glob expansion — safe only because paths/scope
-        # are author-supplied action inputs; never wire this to untrusted content.
-        sky-workflow-lint --format json $paths > lint.json
+        "${{ github.action_path }}/scripts/run-lint.sh" json > lint.json
         exit $?
 
     - name: Annotate PR
@@ -79,14 +69,7 @@ runs:
         SKY_LINT_PATHS: ${{ inputs.paths }}
         SKY_LINT_SCOPE: ${{ inputs.scope }}
       run: |
-        if [ -n "$SKY_LINT_PATHS" ]; then
-          paths="$SKY_LINT_PATHS"
-        elif [ "$SKY_LINT_SCOPE" = "all" ]; then
-          paths=".sky/**/*.sky"
-        else
-          paths=".sky/workflows/*.sky"
-        fi
-        sky-workflow-lint --format sarif $paths > lint.sarif
+        "${{ github.action_path }}/scripts/run-lint.sh" sarif > lint.sarif
 
     - name: Upload SARIF
       if: ${{ inputs.sarif == 'true' && always() }}
